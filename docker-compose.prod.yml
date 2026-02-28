@@ -1,0 +1,81 @@
+# Production Docker Compose
+#
+# Usage:  docker compose -f docker-compose.prod.yml up -d
+#
+# Services:
+#   traefik   — reverse proxy + automatic TLS (Let's Encrypt)
+#   app       — bonnet API (pulled from registry as bonnet-api:latest)
+#   redis     — cache / session store
+#   watchtower — polls for new bonnet-api:latest image and redeploys automatically
+
+services:
+  traefik:
+    image: traefik:v3.3
+    container_name: bonnet-traefik
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./.docker/traefik/traefik.yml:/traefik.yml:ro
+      - letsencrypt:/letsencrypt
+    networks:
+      - bonnet-network
+
+  app:
+    image: bonnet-api:latest
+    container_name: bonnet-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bonnet-api.rule=Host(`api.bonnet.co.nz`)"
+      - "traefik.http.routers.bonnet-api.entrypoints=websecure"
+      - "traefik.http.routers.bonnet-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.bonnet-api.loadbalancer.server.port=8090"
+    networks:
+      - bonnet-network
+
+  redis:
+    build:
+      context: ./.docker/redis
+      dockerfile: Dockerfile
+    container_name: bonnet-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    environment:
+      - REDIS_ARGS=--requirepass ${REDIS_PASSWORD:-bonnet_dev}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-bonnet_dev}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bonnet-network
+
+  watchtower:
+    image: containrrr/watchtower
+    container_name: bonnet-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Polls every 30 seconds; only watches the bonnet-app container
+    command: --interval 30 bonnet-app
+    networks:
+      - bonnet-network
+
+volumes:
+  redis-data:
+    driver: local
+  letsencrypt:
+    driver: local
+
+networks:
+  bonnet-network:
+    driver: bridge

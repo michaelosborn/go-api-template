@@ -1,0 +1,27 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+tmp
+*.exe
+*.test
+*.out
+bin/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Go
+vendor/
+
+# JWT Plugin: Local key storage (sensitive)
+*.jwks.json
+jwt_keys.json

@@ -1,0 +1,44 @@
+# Air config for Docker dev container
+# Differences from .air.toml:
+#   - entrypoint runs the compiled binary through Delve (headless, port 2345)
+#     so VSCode can attach a debugger after every hot-reload.
+#   - --continue means the app starts immediately; attach at any time.
+
+root = "/app"
+testdata_dir = "testdata"
+tmp_dir = "tmp"
+
+[build]
+  entrypoint = ["dlv", "exec", "--listen=:2345", "--headless=true", "--api-version=2", "--accept-multiclient", "--continue", "./tmp/main"]
+  cmd = "CGO_ENABLED=0 go build -gcflags='all=-N -l' -o ./tmp/main ./cmd/"
+  delay = 1000
+  exclude_dir = ["assets", "tmp", "vendor", "testdata"]
+  exclude_regex = ["_test.go"]
+  exclude_unchanged = false
+  follow_symlink = false
+  include_ext = ["go", "tpl", "tmpl", "html"]
+  kill_delay = "0s"
+  log = "build-errors.log"
+  poll = false
+  rerun = false
+  send_interrupt = false
+  stop_on_error = true
+
+[color]
+  app = ""
+  build = "yellow"
+  main = "magenta"
+  runner = "green"
+  watcher = "cyan"
+
+[log]
+  main_only = false
+  silent = false
+  time = false
+
+[misc]
+  clean_on_exit = false
+
+[screen]
+  clear_on_rebuild = false
+  keep_scroll = true

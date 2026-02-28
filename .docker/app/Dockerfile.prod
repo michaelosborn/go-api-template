@@ -1,0 +1,30 @@
+# Production Image — multi-stage build
+# Stage 1: compile binary with the builder image
+# Stage 2: minimal Alpine runtime — no Go toolchain, no source code
+
+FROM golang:1.25-alpine AS builder
+
+WORKDIR /build
+
+RUN apk add --no-cache git
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -ldflags="-s -w" -o api ./cmd/
+
+# ──────────────────────────────────────────────
+FROM alpine:latest
+
+RUN apk --no-cache add ca-certificates tzdata
+
+WORKDIR /app
+
+COPY --from=builder /build/api .
+
+EXPOSE 8090
+
+CMD ["./api"]

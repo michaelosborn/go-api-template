@@ -1,0 +1,32 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: .docker/app/Dockerfile
+    container_name: bonnet-app
+    restart: unless-stopped
+    volumes:
+      - .:/app # live source mount — edit in VSCode, Air recompiles
+      - go-module-cache:/root/go/pkg/mod
+    ports:
+      - "8090:8090" # API
+      - "2345:2345" # Delve remote debugger
+    env_file:
+      - .env
+    # Required for Delve to work inside Docker
+    security_opt:
+      - "seccomp:unconfined"
+    cap_add:
+      - SYS_PTRACE
+    networks:
+      - bonnet-network
+
+volumes:
+  go-module-cache:
+    driver: local
+  # postgres-data:
+  #   driver: local
+
+networks:
+  bonnet-network:
+    driver: bridge
